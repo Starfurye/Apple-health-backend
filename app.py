@@ -106,6 +106,59 @@ def list_health():
     })
 
 
+@app.route("/health", methods=["DELETE"])
+def delete_health():
+    """删除 Health 数据，支持按 type / since / until / record_id 筛选。
+    示例: DELETE /health?type=Steps
+          DELETE /health?since=2020-01-01&until=2020-12-31
+          DELETE /health?record_id=1
+    """
+    type_filter = request.args.get("type")
+    since = request.args.get("since")
+    until = request.args.get("until")
+    record_id = request.args.get("record_id", type=int)
+
+    query = HealthDataPoint.query
+
+    if type_filter:
+        query = query.filter_by(type=type_filter)
+    if since:
+        try:
+            since_dt = datetime.fromisoformat(since.replace("Z", "+00:00"))
+            query = query.filter(HealthDataPoint.date >= since_dt)
+        except ValueError:
+            return jsonify({"status": "error", "message": "Invalid 'since' date format"}), 400
+    if until:
+        try:
+            until_dt = datetime.fromisoformat(until.replace("Z", "+00:00"))
+            query = query.filter(HealthDataPoint.date <= until_dt)
+        except ValueError:
+            return jsonify({"status": "error", "message": "Invalid 'until' date format"}), 400
+    if record_id:
+        query = query.filter_by(record_id=record_id)
+
+    points = query.all()
+    deleted = len(points)
+    affected_records = set()
+
+    for dp in points:
+        affected_records.add(dp.record_id)
+        db.session.delete(dp)
+
+    # 清理空 record
+    for rid in affected_records:
+        remaining = HealthDataPoint.query.filter_by(record_id=rid).count()
+        if remaining == 0:
+            db.session.delete(HealthRecord.query.get(rid))
+
+    db.session.commit()
+    return jsonify({
+        "status": "ok",
+        "deleted_points": deleted,
+        "cleaned_records": len(affected_records),
+    })
+
+
 @app.route("/health/records", methods=["GET"])
 def list_records():
     """列出所有上传记录（含每条记录下的数据点）"""
