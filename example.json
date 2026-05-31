@@ -1,0 +1,16 @@
+{
+    "data": [
+        {
+            "type": "Steps",
+            "date": "2020-03-29T23:43:05.027Z",
+            "value": "10000",
+            "unit": "count"
+        },
+        {
+            "type": "Active Calories",
+            "date": "2020-03-29T23:43:05.027Z",
+            "value": "500",
+            "unit": "kcal"
+        }
+    ]
+}
